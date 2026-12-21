@@ -707,7 +707,8 @@
           const msg = m.role === 'elder' ? `السلام عليكم يا ${m.title || m.name}، هذا رابط تطبيق العائلة. فيه أسئلة الأحفاد، وتستطيع أن ترسل لهم كلمات وحكايات بالنوبية بصوتك. افتحه وأضفه إلى الشاشة الرئيسية:\n${url}` : `Hi ${m.name}! Here is your link to talk to Grandma and Grandpa in Nubian:\n${url}`;
           return `<div class="card col" style="margin-top:12px">
             <div class="row">${avatar(m, 48)}<div class="grow"><div class="h2">${esc(m.name)}${m.title ? ` <span class="muted" style="font-size:16px">(${esc(m.title)})</span>` : ''}</div><div class="muted small">${role} · ${m.last_seen_at ? 'last opened ' + timeAgo(m.last_seen_at) : 'not opened yet'}</div></div></div>
-            ${m.id === S.me.id ? '<div class="muted small">This is you.</div>' : `<div class="grid2">
+            ${m.id === S.me.id ? `<div class="muted small">This is you. If your link may have been shared, make a new one: the old link stops working straight away.</div>
+            <button class="btn ghost" data-act="relink-self">${I.redo(20)} New link for me</button>` : `<div class="grid2">
               <a class="btn green" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${I.send(20, '#fff')} WhatsApp</a>
               <button class="btn ghost" data-act="copy" data-u="${esc(url)}">${I.copy(20)} Copy link</button>
               <button class="btn ghost" data-act="use-here" data-tok="${esc(m.token)}" data-n="${esc(m.name)}">${I.swap(20)} Open here</button>
@@ -902,6 +903,25 @@
       await api('update_member', { member_id: d.id, new_token: true });
       toast('New link made');
       loadAdmin();
+    },
+    'relink-self': async () => {
+      if (!confirm('Make a new link for yourself? Your current link will stop working on every device, including this one until you open the new link.')) return;
+      let r;
+      try { r = await api('update_member', { member_id: S.me.id, new_token: true }); } catch (e) { toast('Could not make a new link'); return; }
+      const oldTok = S.token, newTok = r.member.token;
+      store('nv_profiles', profiles().map((p) => (p.token === oldTok ? { token: newTok, name: p.name } : p)));
+      store('nv_current', newTok);
+      S.token = newTok;
+      const url = location.origin + location.pathname + '#t=' + newTok;
+      openSheet(`<div class="h2">Your new link</div>
+        <p class="muted" style="margin:0">This phone is already switched over. Save the link somewhere private, such as a bookmark or a password manager, to use it on other devices. Your old link no longer works.</p>
+        <div class="linkbox">${esc(url)}</div>
+        <button class="btn primary big block" data-s="copy">${I.copy(22)} Copy link</button>
+        <button class="btn ghost block" data-s="done">Done</button>`, async (act, ds, close) => {
+        if (act === 'copy') { try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch (e) { prompt('Copy this link', url); } }
+        if (act === 'done') { close(); boot(true); }
+        if (act === 'cancel') boot(true);
+      });
     },
     'remove-member': async (d) => {
       if (!confirm(`Remove ${d.n} and delete everything they recorded? This can't be undone.`)) return;
