@@ -981,6 +981,10 @@
       store('nv_current', m[1]);
       history.replaceState(null, '', location.pathname + location.search);
     }
+    window.addEventListener('hashchange', () => {
+      const h = location.hash.match(/t=([0-9a-f]{20,})/i);
+      if (h) { store('nv_current', h[1]); location.replace(location.pathname); }
+    });
     S.token = store('nv_current');
     if (!S.token) {
       app.innerHTML = `<div class="wrap"><div class="card col center" style="margin-top:40px"><div class="h1">Nile Voices</div><p class="muted">Open the personal link your family sent you.</p><div class="h2" dir="rtl">افتح الرابط الخاص بك الذي أرسلته لك العائلة.</div></div></div>`;
